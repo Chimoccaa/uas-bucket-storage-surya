@@ -35,6 +35,14 @@ export const DEFAULT_SEED_BUCKETS: SeedBucketDefinition[] = [
 ];
 
 export const ALLOWED_EXTENSIONS: AllowedExtension[] = ['pdf', 'docx', 'xlsx', 'jpg'];
+export const MAX_FILE_SIZE_BYTES = 700 * 1024; // 700 KB (aman di bawah batas 1 MB dokumen Firestore)
+
+const MIME_TYPE_BY_EXTENSION: Record<AllowedExtension, string> = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  jpg: 'image/jpeg',
+};
 
 const BUCKET_NAME_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/;
 
@@ -129,29 +137,72 @@ export function validateFolderName(
 }
 
 export function validateUploadFile(
-  fileName: string
-): { valid: boolean; extension?: AllowedExtension; error?: string } {
+  fileName: string,
+  fileSize?: number
+): { valid: boolean; extension?: AllowedExtension; reason?: 'format' | 'size'; error?: string } {
   const trimmed = fileName.trim();
   const lastDot = trimmed.lastIndexOf('.');
   if (lastDot <= 0 || lastDot === trimmed.length - 1) {
     return {
       valid: false,
+      reason: 'format',
       error: `Format file "${fileName}" tidak didukung. Hanya menerima .pdf, .docx, .xlsx, dan .jpg.`,
     };
   }
 
   const rawExt = trimmed.slice(lastDot + 1).toLowerCase();
+  let extension: AllowedExtension | null = null;
   if (rawExt === 'jpeg' || rawExt === 'jpg') {
-    return { valid: true, extension: 'jpg' };
-  }
-  if (rawExt === 'pdf' || rawExt === 'docx' || rawExt === 'xlsx') {
-    return { valid: true, extension: rawExt };
+    extension = 'jpg';
+  } else if (rawExt === 'pdf' || rawExt === 'docx' || rawExt === 'xlsx') {
+    extension = rawExt;
   }
 
-  return {
-    valid: false,
-    error: `Format ".${rawExt}" ditolak. Hanya file PDF, DOCX, XLSX, atau JPG yang diizinkan.`,
-  };
+  if (!extension) {
+    return {
+      valid: false,
+      reason: 'format',
+      error: `Format ".${rawExt}" ditolak. Hanya file PDF, DOCX, XLSX, atau JPG yang diizinkan.`,
+    };
+  }
+
+  if (typeof fileSize === 'number' && fileSize > MAX_FILE_SIZE_BYTES) {
+    return {
+      valid: false,
+      reason: 'size',
+      error: `Ukuran "${fileName}" (${formatBytes(fileSize)}) melebihi batas maksimal 700 KB untuk penyimpanan Firestore.`,
+    };
+  }
+
+  return { valid: true, extension };
+}
+
+export function resolveMimeType(extension: AllowedExtension, rawMimeType?: string): string {
+  const trimmed = rawMimeType?.trim();
+  if (trimmed) return trimmed;
+  return MIME_TYPE_BY_EXTENSION[extension];
+}
+
+export function base64DataUrlToBlob(base64DataUrl: string, fallbackMimeType = 'application/octet-stream'): Blob {
+  const commaIndex = base64DataUrl.indexOf(',');
+  let mimeType = fallbackMimeType;
+  let base64Body = base64DataUrl;
+
+  if (commaIndex !== -1 && base64DataUrl.startsWith('data:')) {
+    const header = base64DataUrl.slice(5, commaIndex);
+    const mimePart = header.split(';')[0];
+    if (mimePart) {
+      mimeType = mimePart;
+    }
+    base64Body = base64DataUrl.slice(commaIndex + 1);
+  }
+
+  const binaryStr = atob(base64Body);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i += 1) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
 }
 
 export function buildFolderFullPath(parentPath: string, folderName: string): string {

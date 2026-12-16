@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  base64DataUrlToBlob,
   buildFolderFullPath,
   buildStoragePath,
   DEFAULT_SEED_BUCKETS,
@@ -9,6 +10,8 @@ import {
   getBucketFileCountMap,
   getTotalStorageBytes,
   isSubPathOrEqual,
+  MAX_FILE_SIZE_BYTES,
+  resolveMimeType,
   searchFiles,
   validateBucketName,
   validateFolderName,
@@ -50,15 +53,32 @@ test('validateFolderName enforces non-empty, no illegal slashes, and sibling uni
   assert.equal(validateFolderName('RPS', ['rps']).valid, false);
 });
 
-test('validateUploadFile strictly allows only pdf, docx, xlsx, jpg/jpeg', () => {
-  assert.deepEqual(validateUploadFile('KRS_Semester5.PDF'), { valid: true, extension: 'pdf' });
-  assert.deepEqual(validateUploadFile('Silabus.docx'), { valid: true, extension: 'docx' });
-  assert.deepEqual(validateUploadFile('Rekap_Nilai.xlsx'), { valid: true, extension: 'xlsx' });
-  assert.deepEqual(validateUploadFile('Kartu_Ujian.jpg'), { valid: true, extension: 'jpg' });
-  assert.deepEqual(validateUploadFile('Foto_Dosen.JPEG'), { valid: true, extension: 'jpg' });
-  assert.equal(validateUploadFile('malware.exe').valid, false);
-  assert.equal(validateUploadFile('catatan.txt').valid, false);
-  assert.equal(validateUploadFile('noextension').valid, false);
+test('validateUploadFile strictly allows pdf, docx, xlsx, jpg/jpeg up to 700 KB', () => {
+  assert.deepEqual(validateUploadFile('KRS_Semester5.PDF', 1024), { valid: true, extension: 'pdf' });
+  assert.deepEqual(validateUploadFile('Silabus.docx', 2048), { valid: true, extension: 'docx' });
+  assert.deepEqual(validateUploadFile('Rekap_Nilai.xlsx', 4096), { valid: true, extension: 'xlsx' });
+  assert.deepEqual(validateUploadFile('Kartu_Ujian.jpg', MAX_FILE_SIZE_BYTES), { valid: true, extension: 'jpg' });
+  assert.deepEqual(validateUploadFile('Foto_Dosen.JPEG', 5000), { valid: true, extension: 'jpg' });
+
+  const badExt = validateUploadFile('malware.exe', 500);
+  assert.equal(badExt.valid, false);
+  assert.equal(badExt.reason, 'format');
+
+  const tooBig = validateUploadFile('Skripsi_Besar.pdf', MAX_FILE_SIZE_BYTES + 1);
+  assert.equal(tooBig.valid, false);
+  assert.equal(tooBig.reason, 'size');
+});
+
+test('resolveMimeType and base64DataUrlToBlob convert Base64 Data URL back to Blob', async () => {
+  assert.equal(resolveMimeType('pdf', ''), 'application/pdf');
+  assert.equal(resolveMimeType('jpg', 'image/jpeg'), 'image/jpeg');
+
+  const sampleText = 'Halo Cloud Bucket Storage';
+  const base64 = Buffer.from(sampleText, 'utf8').toString('base64');
+  const dataUrl = `data:application/pdf;base64,${base64}`;
+  const blob = base64DataUrlToBlob(dataUrl);
+  assert.equal(blob.type, 'application/pdf');
+  assert.equal(await blob.text(), sampleText);
 });
 
 test('path builders and subpath containment work accurately', () => {
@@ -100,8 +120,8 @@ test('formatBytes, bucket stats, folder filtering, and searchFiles compute accur
       name: 'Daftar_Mahasiswa_SI.xlsx',
       size: 1024,
       extension: 'xlsx',
-      storagePath: 'buckets/bucket-akademik/Data_Mahasiswa/Daftar_Mahasiswa_SI.xlsx',
-      downloadUrl: 'blob:1',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      base64Data: 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,AA==',
       uploadedAt: 500,
     },
     {
@@ -112,8 +132,8 @@ test('formatBytes, bucket stats, folder filtering, and searchFiles compute accur
       name: 'RPS_Cloud_Computing.pdf',
       size: 2048,
       extension: 'pdf',
-      storagePath: 'buckets/bucket-dosen/RPS/RPS_Cloud_Computing.pdf',
-      downloadUrl: 'blob:2',
+      mimeType: 'application/pdf',
+      base64Data: 'data:application/pdf;base64,AA==',
       uploadedAt: 600,
     },
   ];

@@ -234,14 +234,17 @@ export default function App() {
 
     const fileList = Array.from(incomingFiles);
     for (const file of fileList) {
-      const validation = validateUploadFile(file.name);
+      const validation = validateUploadFile(file.name, file.size);
       if (!validation.valid || !validation.extension) {
         addToast({
           type: 'error',
-          title: 'Format file tidak didukung',
+          title:
+            validation.reason === 'size'
+              ? 'Ukuran file melebihi batas'
+              : 'Format file tidak didukung',
           description:
             validation.error ||
-            'Hanya menerima format .pdf, .docx, .xlsx, dan .jpg.',
+            'Hanya menerima format .pdf, .docx, .xlsx, dan .jpg (maks. 700 KB).',
         });
         continue;
       }

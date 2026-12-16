@@ -78,7 +78,7 @@ export function DropZone({
             <span className="font-mono font-semibold text-teal-800">{targetLabel}/</span>
           </p>
           <p className="text-xs text-slate-500">
-            Format didukung: PDF, DOCX, XLSX, JPG{' '}
+            Format didukung: PDF, DOCX, XLSX, JPG (maks. 700 KB){' '}
             <span aria-hidden="true">·</span>{' '}
             <button
               type="button"

@@ -23,8 +23,8 @@ export interface FileDoc {
   name: string;
   size: number;
   extension: AllowedExtension;
-  storagePath: string;
-  downloadUrl: string;
+  mimeType: string;
+  base64Data: string;
   uploadedAt: number;
 }
 

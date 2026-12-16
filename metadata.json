@@ -1,0 +1,6 @@
+{
+  "name": "Cloud Bucket Storage",
+  "description": "Sistem Manajemen Dokumen Akademik berbasis Cloud Bucket Storage dengan Firebase Firestore dan Firebase Storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

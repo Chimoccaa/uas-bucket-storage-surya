@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Firestore Security Rules - Mode Publik / Demo Praktikum UAS
+// Catatan: Untuk deployment produksi multi-pengguna, batasi akses dengan request.auth != null.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /buckets/{bucketId} {
+      allow read, write: if true;
+    }
+
+    match /folders/{folderId} {
+      allow read, write: if true;
+    }
+
+    match /files/{fileId} {
+      allow read, write: if true;
+    }
+  }
+}

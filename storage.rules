@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Firebase Storage Security Rules - Mode Publik / Demo Praktikum UAS
+// Mengizinkan upload hanya untuk format PDF, DOCX, XLSX, dan JPG (maks 25 MB per file).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /buckets/{bucketName}/{allPaths=**} {
+      allow read, delete: if true;
+      allow write: if request.resource.size < 25 * 1024 * 1024
+        && (
+          request.resource.name.matches('.*\\.(pdf|docx|xlsx|jpg|jpeg|PDF|DOCX|XLSX|JPG|JPEG)$')
+        );
+    }
+  }
+}
